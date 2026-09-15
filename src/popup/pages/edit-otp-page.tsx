@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
-import { ArrowLeft, Save, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Save, Eye, EyeOff, Plus } from 'lucide-react';
 import { Button } from '@/popup/components/ui/button';
 import { Input } from '@/popup/components/ui/input';
 import { Label } from '@/popup/components/ui/label';
-import { getEntry, updateEntry, loadTags } from '@/core/storage';
+import { getEntry, updateEntry, addTag, loadTags } from '@/core/storage';
 import { encrypt, decrypt } from '@/core/crypto';
 import { normalizeSecret } from '@/core/otp';
 import { useI18n } from '@/popup/i18n/use-i18n';
@@ -39,6 +39,8 @@ export function EditOTPPage({
   const [counter, setCounter] = useState(0);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagColor, setNewTagColor] = useState('#3b82f6');
   const [showSecret, setShowSecret] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -85,6 +87,21 @@ export function EditOTPPage({
         ? prev.filter((id) => id !== tagId)
         : [...prev, tagId]
     );
+  }
+
+  // Create a new tag inline and select it immediately
+  async function handleCreateTag() {
+    const name = newTagName.trim();
+    if (!name) return;
+    const tag: Tag = {
+      id: crypto.randomUUID(),
+      name,
+      color: newTagColor,
+    };
+    setNewTagName('');
+    await addTag(tag);
+    setTags((prev) => [...prev, tag]);
+    setSelectedTags((prev) => [...prev, tag.id]);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -272,9 +289,9 @@ export function EditOTPPage({
         </div>
 
         {/* Tag selection */}
-        {tags.length > 0 && (
-          <div className="space-y-2">
-            <Label>{t('edit.tagsLabel')}</Label>
+        <div className="space-y-2">
+          <Label>{t('edit.tagsLabel')}</Label>
+          {tags.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {tags.map((tag) => (
                 <button
@@ -296,8 +313,41 @@ export function EditOTPPage({
                 </button>
               ))}
             </div>
+          )}
+          {/* Create a new tag inline */}
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={newTagColor}
+              onChange={(e) => setNewTagColor(e.target.value)}
+              className="h-7 w-7 cursor-pointer rounded border-0 p-0"
+              aria-label={t('edit.tagColor')}
+            />
+            <Input
+              value={newTagName}
+              onChange={(e) => setNewTagName(e.target.value)}
+              placeholder={t('edit.newTagPlaceholder')}
+              className="h-7 flex-1 text-xs"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleCreateTag();
+                }
+              }}
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={handleCreateTag}
+              disabled={!newTagName.trim()}
+              className="h-7 px-2"
+              aria-label={t('edit.addTag')}
+            >
+              <Plus className="h-3 w-3" />
+            </Button>
           </div>
-        )}
+        </div>
 
         {error && (
           <p className="text-sm text-destructive" role="alert">

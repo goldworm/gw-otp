@@ -3,7 +3,7 @@ import { ArrowLeft, Plus, Upload, Camera } from 'lucide-react';
 import { Button } from '@/popup/components/ui/button';
 import { Input } from '@/popup/components/ui/input';
 import { Label } from '@/popup/components/ui/label';
-import { addEntry, loadTags } from '@/core/storage';
+import { addEntry, addTag, loadTags } from '@/core/storage';
 import { encrypt } from '@/core/crypto';
 import { parseOTPAuthURI, normalizeSecret } from '@/core/otp';
 import { decodeQRFromFile, decodeQRFromDataURL } from '@/core/qr';
@@ -40,6 +40,8 @@ export function AddOTPPage({ sessionKey, onBack, onAdded }: AddOTPPageProps) {
   const [uriInput, setUriInput] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagColor, setNewTagColor] = useState('#3b82f6');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [migrationItems, setMigrationItems] = useState<ParsedOTPAuthURI[]>([]);
@@ -252,6 +254,21 @@ export function AddOTPPage({ sessionKey, onBack, onAdded }: AddOTPPageProps) {
         ? prev.filter((id) => id !== tagId)
         : [...prev, tagId],
     );
+  }
+
+  // Create a new tag inline and select it immediately
+  async function handleCreateTag() {
+    const name = newTagName.trim();
+    if (!name) return;
+    const tag: Tag = {
+      id: crypto.randomUUID(),
+      name,
+      color: newTagColor,
+    };
+    setNewTagName('');
+    await addTag(tag);
+    setTags((prev) => [...prev, tag]);
+    setSelectedTags((prev) => [...prev, tag.id]);
   }
 
   return (
@@ -581,9 +598,9 @@ export function AddOTPPage({ sessionKey, onBack, onAdded }: AddOTPPageProps) {
             </div>
 
             {/* Tag selection */}
-            {tags.length > 0 && (
-              <div className="space-y-2">
-                <Label>{t('add.tagsLabel')}</Label>
+            <div className="space-y-2">
+              <Label>{t('add.tagsLabel')}</Label>
+              {tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5">
                   {tags.map((tag) => (
                     <button
@@ -605,8 +622,41 @@ export function AddOTPPage({ sessionKey, onBack, onAdded }: AddOTPPageProps) {
                     </button>
                   ))}
                 </div>
+              )}
+              {/* Create a new tag inline */}
+              <div className="flex items-center gap-2">
+                <input
+                  type="color"
+                  value={newTagColor}
+                  onChange={(e) => setNewTagColor(e.target.value)}
+                  className="h-7 w-7 cursor-pointer rounded border-0 p-0"
+                  aria-label={t('add.tagColor')}
+                />
+                <Input
+                  value={newTagName}
+                  onChange={(e) => setNewTagName(e.target.value)}
+                  placeholder={t('add.newTagPlaceholder')}
+                  className="h-7 flex-1 text-xs"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateTag();
+                    }
+                  }}
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleCreateTag}
+                  disabled={!newTagName.trim()}
+                  className="h-7 px-2"
+                  aria-label={t('add.addTag')}
+                >
+                  <Plus className="h-3 w-3" />
+                </Button>
               </div>
-            )}
+            </div>
 
             {error && (
               <p className="text-sm text-destructive" role="alert">
