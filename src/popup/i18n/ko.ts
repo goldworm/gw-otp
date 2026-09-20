@@ -188,5 +188,12 @@ export const ko: Translation = {
     errPasswordShort: '비밀번호는 4자 이상이어야 합니다.',
     passwordChanged: '비밀번호가 변경되었습니다.',
     errChangePassword: '비밀번호 변경에 실패했습니다.',
+    aboutLabel: '정보',
+    aboutTagline: '2FA 코드를 위한 로컬 우선 인증기.',
+    aboutVersion: '버전 {version}',
+    aboutPrivacyPolicy: '개인정보처리방침',
+    aboutRepository: '소스 코드',
+    aboutLicense: '라이선스 (MIT)',
+    aboutMadeBy: '제작: {author}',
   },
 };

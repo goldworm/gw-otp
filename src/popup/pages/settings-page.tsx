@@ -9,6 +9,7 @@ import {
   Upload,
   Plus,
   X,
+  ExternalLink,
 } from 'lucide-react';
 import { Button } from '@/popup/components/ui/button';
 import { Input } from '@/popup/components/ui/input';
@@ -31,6 +32,12 @@ import { deriveKey, base64ToBuffer } from '@/core/crypto';
 import { useI18n } from '@/popup/i18n/use-i18n';
 import type { MessageResponse, Settings, Tag, Theme, Language } from '@/types';
 
+/** External links shown in the About section. Update if the repository moves. */
+const REPO_URL = 'https://github.com/goldworm/gw-otp';
+const PRIVACY_POLICY_URL = `${REPO_URL}/blob/main/docs/privacy-policy.md`;
+const LICENSE_URL = `${REPO_URL}/blob/main/LICENSE`;
+const AUTHOR = 'goldworm';
+
 interface SettingsPageProps {
   sessionKey: CryptoKey;
   onBack: () => void;
@@ -45,6 +52,7 @@ export function SettingsPage({
   onPasswordChanged,
 }: SettingsPageProps) {
   const { t, language, setLanguage } = useI18n();
+  const version = chrome.runtime.getManifest().version;
   const [settings, setSettings] = useState<Settings | null>(null);
   const [loading, setLoading] = useState(true);
   const [exportPassword, setExportPassword] = useState('');
@@ -568,6 +576,65 @@ export function SettingsPage({
             </Button>
           </div>
         </div>
+        {/* About */}
+        <div className="space-y-3">
+          <Label className="text-sm font-medium">
+            {t('settings.aboutLabel')}
+          </Label>
+          <div className="space-y-3 rounded-lg border p-3">
+            <div className="flex items-center gap-3">
+              <img
+                src={chrome.runtime.getURL('icons/icon-48.png')}
+                alt="GW-OTP"
+                width={40}
+                height={40}
+                className="rounded"
+              />
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-foreground">GW-OTP</p>
+                <p className="text-xs text-muted-foreground">
+                  {t('settings.aboutVersion', { version })}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t('settings.aboutTagline')}
+            </p>
+            <div className="flex flex-col gap-1.5">
+              <a
+                href={PRIVACY_POLICY_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                <ExternalLink className="h-3 w-3" />
+                {t('settings.aboutPrivacyPolicy')}
+              </a>
+              <a
+                href={REPO_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                <ExternalLink className="h-3 w-3" />
+                {t('settings.aboutRepository')}
+              </a>
+              <a
+                href={LICENSE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+              >
+                <ExternalLink className="h-3 w-3" />
+                {t('settings.aboutLicense')}
+              </a>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {t('settings.aboutMadeBy', { author: AUTHOR })}
+            </p>
+          </div>
+        </div>
+
         {/* Messages */}
         {message && (
           <p className="text-sm text-green-600 dark:text-green-400">

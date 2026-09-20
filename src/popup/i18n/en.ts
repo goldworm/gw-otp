@@ -187,5 +187,12 @@ export const en = {
     errPasswordShort: 'Password must be at least 4 characters.',
     passwordChanged: 'Password changed.',
     errChangePassword: 'Failed to change password.',
+    aboutLabel: 'About',
+    aboutTagline: 'Local-first authenticator for your 2FA codes.',
+    aboutVersion: 'Version {version}',
+    aboutPrivacyPolicy: 'Privacy policy',
+    aboutRepository: 'Source code',
+    aboutLicense: 'License (MIT)',
+    aboutMadeBy: 'Made by {author}',
   },
 } as const;
