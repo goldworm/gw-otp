@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Lock, Settings, Plus } from 'lucide-react';
 import { Button } from '@/popup/components/ui/button';
 import { OTPList } from '@/popup/components/otp-list';
@@ -47,54 +47,33 @@ export function MainPage({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTagId, setSelectedTagId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    try {
-      const [rawEntries, order, tags, settings, lastTagId] = await Promise.all([
-        loadEntries(),
-        loadOrder(),
-        loadTags(),
-        loadSettings(),
-        loadSelectedTagId(),
-      ]);
-
-      // Sort by order
-      const sorted = sortByOrder(rawEntries, order);
-
-      // Decrypt secrets
-      const decrypted: DecryptedEntry[] = await Promise.all(
-        sorted.map(async (entry) => {
-          let secret = '';
-          try {
-            secret = await decrypt(entry.encryptedSecret, sessionKey);
-          } catch {
-            secret = '';
-          }
-          return {
-            ...entry,
-            secret,
-          };
-        }),
-      );
-
-      setEntries(decrypted);
-      setTags(tags);
-      setSettings(settings);
-      // Restore the last selected tag, ignoring one that has since been deleted
-      setSelectedTagId(
-        lastTagId && tags.some((tag) => tag.id === lastTagId)
-          ? lastTagId
-          : null,
-      );
-    } catch {
-      setLoadError(t('main.loadError'));
-    } finally {
-      setLoading(false);
-    }
-  }, [sessionKey, t]);
+  const [reloadCount, setReloadCount] = useState(0);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let active = true;
+    fetchMainData(sessionKey)
+      .then((data) => {
+        if (!active) return;
+        setEntries(data.entries);
+        setTags(data.tags);
+        setSettings(data.settings);
+        // Restore the last selected tag, ignoring one that has since been deleted
+        setSelectedTagId(
+          data.lastTagId && data.tags.some((tag) => tag.id === data.lastTagId)
+            ? data.lastTagId
+            : null,
+        );
+      })
+      .catch(() => {
+        if (active) setLoadError(t('main.loadError'));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [sessionKey, t, reloadCount]);
 
   // Filtered entries
   const filteredEntries = useMemo(() => {
@@ -199,7 +178,7 @@ export function MainPage({
           onClick={() => {
             setLoadError('');
             setLoading(true);
-            loadData();
+            setReloadCount((count) => count + 1);
           }}
         >
           {t('main.retry')}
@@ -288,6 +267,33 @@ export function MainPage({
       </main>
     </div>
   );
+}
+
+/**
+ * Load entries (sorted, secrets decrypted), tags, settings and the last
+ * selected tag for the main page.
+ */
+async function fetchMainData(sessionKey: CryptoKey) {
+  const [rawEntries, order, tags, settings, lastTagId] = await Promise.all([
+    loadEntries(),
+    loadOrder(),
+    loadTags(),
+    loadSettings(),
+    loadSelectedTagId(),
+  ]);
+
+  // Sort by order
+  const sorted = sortByOrder(rawEntries, order);
+
+  // Decrypt secrets (an undecryptable secret becomes an empty string)
+  const entries: DecryptedEntry[] = await Promise.all(
+    sorted.map(async (entry) => ({
+      ...entry,
+      secret: await decrypt(entry.encryptedSecret, sessionKey).catch(() => ''),
+    })),
+  );
+
+  return { entries, tags, settings, lastTagId };
 }
 
 /**

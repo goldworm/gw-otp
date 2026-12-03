@@ -60,35 +60,32 @@ export function OTPCard({
 
   const isHOTP = type === 'hotp';
 
-  const refreshCode = useCallback(async () => {
+  const generateCode = useCallback(async () => {
     try {
-      if (isHOTP) {
-        const token = await generateHOTP(
-          secret,
-          counter ?? 0,
-          algorithm,
-          digits,
-        );
-        setCode(token);
-      } else {
-        const token = await generateTOTP(secret, algorithm, digits, period);
-        setCode(token);
-      }
+      return isHOTP
+        ? await generateHOTP(secret, counter ?? 0, algorithm, digits)
+        : await generateTOTP(secret, algorithm, digits, period);
     } catch {
-      setCode('------');
+      return '------';
     }
   }, [isHOTP, secret, counter, algorithm, digits, period]);
 
   // TOTP: refresh every second; HOTP: refresh only when the counter changes
   useEffect(() => {
-    refreshCode();
-    if (isHOTP) return; // HOTP does not auto-refresh
+    let active = true;
+    const refreshCode = () => {
+      generateCode().then((token) => {
+        if (active) setCode(token);
+      });
+    };
 
-    const interval = setInterval(() => {
-      refreshCode();
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [refreshCode, isHOTP]);
+    refreshCode();
+    const interval = isHOTP ? undefined : setInterval(refreshCode, 1000); // HOTP does not auto-refresh
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, [generateCode, isHOTP]);
 
   // Copy to clipboard
   async function handleCopy() {

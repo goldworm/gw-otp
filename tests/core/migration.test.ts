@@ -331,9 +331,6 @@ describe('migration module', () => {
       ): number[] {
         return [...tag(fieldNumber, 2), ...varint(data.length), ...data];
       }
-      function varintField(fieldNumber: number, value: number): number[] {
-        return [...tag(fieldNumber, 0), ...varint(value)];
-      }
       function stringField(fieldNumber: number, str: string): number[] {
         const encoded = new TextEncoder().encode(str);
         return lengthDelimited(fieldNumber, encoded);

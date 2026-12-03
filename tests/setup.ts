@@ -66,7 +66,7 @@ const chromeAlarmsMock = {
 };
 
 const chromeStorageSessionMock = {
-  get: vi.fn((_keys: string | string[]) => Promise.resolve({})),
+  get: vi.fn(() => Promise.resolve({})),
   set: vi.fn(() => Promise.resolve()),
   remove: vi.fn(() => Promise.resolve()),
 };

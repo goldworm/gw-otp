@@ -4,7 +4,7 @@ import { MainPage } from '@/popup/pages/main-page';
 import { EditOTPPage } from '@/popup/pages/edit-otp-page';
 import { AddOTPPage } from '@/popup/pages/add-otp-page';
 import { SettingsPage } from '@/popup/pages/settings-page';
-import type { Page, MessageResponse, Theme, Language } from '@/types';
+import type { Page, MessageResponse, Theme, Language, Settings } from '@/types';
 import { deriveKey, base64ToBuffer, importKeyFromBase64 } from '@/core/crypto';
 import { loadSettings, saveSettings } from '@/core/storage';
 import { I18nProvider } from '@/popup/i18n/use-i18n';
@@ -38,51 +38,36 @@ export function App() {
   }, []);
 
   // Check session status + load theme
-  const checkStatus = useCallback(async () => {
-    try {
-      const response: MessageResponse = await chrome.runtime.sendMessage({
-        type: 'getStatus',
-      });
-      if (response.type === 'getStatus') {
-        setIsInitialized(response.isInitialized);
-        if (response.isUnlocked) {
-          // Receive and restore the session key from the background (avoid re-entry when the popup reopens)
-          const keyResponse: MessageResponse = await chrome.runtime.sendMessage({
-            type: 'getKey',
-          });
-          if (keyResponse.type === 'getKey' && keyResponse.key) {
-            const key = await importKeyFromBase64(keyResponse.key);
-            setSessionKey(key);
-            setPage('main');
-            // Reset the auto-lock timer when the popup opens
-            chrome.runtime.sendMessage({ type: 'resetTimer' });
-          } else {
-            // Show the lock screen if key restoration fails
-            setPage('unlock');
-          }
-        } else {
-          setPage('unlock');
-        }
-      }
-
-      // Load and apply theme and language
-      const settings = await loadSettings();
-      if (settings) {
-        applyTheme(settings.theme);
-        if (settings.language) {
-          setLanguage(settings.language);
-        }
-      }
-    } catch {
-      setPage('unlock');
-    } finally {
-      setLoading(false);
-    }
-  }, [applyTheme]);
-
   useEffect(() => {
-    checkStatus();
-  }, [checkStatus]);
+    let active = true;
+    fetchInitialState()
+      .then((state) => {
+        if (!active) return;
+        if (state.isInitialized !== undefined) {
+          setIsInitialized(state.isInitialized);
+        }
+        if (state.sessionKey) {
+          setSessionKey(state.sessionKey);
+          // Reset the auto-lock timer when the popup opens
+          chrome.runtime.sendMessage({ type: 'resetTimer' });
+        }
+        setPage(state.page);
+
+        // Apply theme and language
+        if (state.settings) {
+          applyTheme(state.settings.theme);
+          if (state.settings.language) {
+            setLanguage(state.settings.language);
+          }
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyTheme]);
 
   // Keep the popup connection port open (on close, the background detects it and locks immediately)
   useEffect(() => {
@@ -258,4 +243,45 @@ export function App() {
       {renderPage()}
     </I18nProvider>
   );
+}
+
+/**
+ * Query the background for the session status, restore the session key if the
+ * session is unlocked, and load settings. Falls back to the lock screen on error.
+ */
+async function fetchInitialState(): Promise<{
+  page: Page;
+  isInitialized?: boolean;
+  sessionKey?: CryptoKey;
+  settings?: Settings | null;
+}> {
+  try {
+    const response: MessageResponse = await chrome.runtime.sendMessage({
+      type: 'getStatus',
+    });
+    if (response.type !== 'getStatus') {
+      return { page: 'unlock', settings: await loadSettings() };
+    }
+
+    let sessionKey: CryptoKey | undefined;
+    if (response.isUnlocked) {
+      // Receive and restore the session key from the background (avoid re-entry when the popup reopens)
+      const keyResponse: MessageResponse = await chrome.runtime.sendMessage({
+        type: 'getKey',
+      });
+      // Show the lock screen if key restoration fails
+      if (keyResponse.type === 'getKey' && keyResponse.key) {
+        sessionKey = await importKeyFromBase64(keyResponse.key);
+      }
+    }
+
+    return {
+      page: sessionKey ? 'main' : 'unlock',
+      isInitialized: response.isInitialized,
+      sessionKey,
+      settings: await loadSettings(),
+    };
+  } catch {
+    return { page: 'unlock' };
+  }
 }

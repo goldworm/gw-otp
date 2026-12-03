@@ -163,7 +163,7 @@ export function parseOTPAuthURI(uri: string): ParsedOTPAuthURI {
   // pathname: /Issuer:label or /label
   const path = decodeURIComponent(url.pathname.slice(1)); // remove leading /
   let issuer = '';
-  let label = '';
+  let label: string;
 
   if (path.includes(':')) {
     const colonIndex = path.indexOf(':');

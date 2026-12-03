@@ -2,7 +2,6 @@ import {
   createContext,
   useContext,
   useState,
-  useEffect,
   useCallback,
   type ReactNode,
 } from 'react';
@@ -63,11 +62,14 @@ export function I18nProvider({
   children,
 }: I18nProviderProps) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
+  const [prevInitialLanguage, setPrevInitialLanguage] =
+    useState<Language>(initialLanguage);
 
   // Sync when the language loaded asynchronously by the parent (App) changes
-  useEffect(() => {
+  if (initialLanguage !== prevInitialLanguage) {
+    setPrevInitialLanguage(initialLanguage);
     setLanguageState(initialLanguage);
-  }, [initialLanguage]);
+  }
 
   const setLanguage = useCallback(
     (lang: Language) => {
