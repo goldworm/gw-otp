@@ -9,6 +9,8 @@ import {
   loadOrder,
   loadSettings,
   loadTags,
+  loadSelectedTagId,
+  saveSelectedTagId,
   deleteEntry,
   reorder,
   togglePin,
@@ -47,11 +49,12 @@ export function MainPage({
 
   const loadData = useCallback(async () => {
     try {
-      const [rawEntries, order, tags, settings] = await Promise.all([
+      const [rawEntries, order, tags, settings, lastTagId] = await Promise.all([
         loadEntries(),
         loadOrder(),
         loadTags(),
         loadSettings(),
+        loadSelectedTagId(),
       ]);
 
       // Sort by order
@@ -76,6 +79,12 @@ export function MainPage({
       setEntries(decrypted);
       setTags(tags);
       setSettings(settings);
+      // Restore the last selected tag, ignoring one that has since been deleted
+      setSelectedTagId(
+        lastTagId && tags.some((tag) => tag.id === lastTagId)
+          ? lastTagId
+          : null,
+      );
     } catch {
       setLoadError(t('main.loadError'));
     } finally {
@@ -106,9 +115,7 @@ export function MainPage({
         if (e.issuer.toLowerCase().includes(query)) return true;
         if (e.label.toLowerCase().includes(query)) return true;
         // Match names of tags assigned to the entry
-        return e.tags.some((tagId) =>
-          tagNameById.get(tagId)?.includes(query),
-        );
+        return e.tags.some((tagId) => tagNameById.get(tagId)?.includes(query));
       });
     }
 
@@ -119,6 +126,12 @@ export function MainPage({
       return pinnedA - pinnedB;
     });
   }, [entries, selectedTagId, searchQuery, tags]);
+
+  // Tag filter handler (remembers the selection for the next popup open)
+  function handleSelectTag(tagId: string | null) {
+    setSelectedTagId(tagId);
+    saveSelectedTagId(tagId).catch(() => {});
+  }
 
   // Reorder handler
   async function handleReorder(newOrder: string[]) {
@@ -235,7 +248,7 @@ export function MainPage({
           <TagFilter
             tags={tags}
             selectedTagId={selectedTagId}
-            onSelect={setSelectedTagId}
+            onSelect={handleSelectTag}
           />
         </div>
       )}

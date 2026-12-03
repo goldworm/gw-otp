@@ -32,6 +32,7 @@ const KEYS = {
   SETTINGS: 'settings',
   TAGS: 'tags',
   ORDER: 'order',
+  SELECTED_TAG: 'selectedTagId',
   ENTRIES_PREFIX: 'entries_',
 } as const;
 
@@ -127,6 +128,25 @@ export async function deleteTag(tagId: string): Promise<void> {
   if (modified) {
     await saveEntries(entries);
   }
+}
+
+/**
+ * Persist the tag last selected in the main-page filter (null = all).
+ */
+export async function saveSelectedTagId(tagId: string | null): Promise<void> {
+  if (tagId === null) {
+    await chrome.storage.local.remove(KEYS.SELECTED_TAG);
+  } else {
+    await chrome.storage.local.set({ [KEYS.SELECTED_TAG]: tagId });
+  }
+}
+
+/**
+ * Load the tag last selected in the main-page filter.
+ */
+export async function loadSelectedTagId(): Promise<string | null> {
+  const result = await chrome.storage.local.get(KEYS.SELECTED_TAG);
+  return (result[KEYS.SELECTED_TAG] as string) ?? null;
 }
 
 // ─── Order ───────────────────────────────────────────────────────────────────
